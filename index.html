@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Intelligence Scanner v2</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap');
+
+:root {
+  --bg: #060608;
+  --s1: #0e0e14;
+  --s2: #16161f;
+  --s3: #1e1e2a;
+  --border: #252535;
+  --border2: #303048;
+  --accent: #00f5c4;
+  --accent2: #ff3d6b;
+  --accent3: #ffd93d;
+  --accent4: #6c8fff;
+  --text: #ddddf0;
+  --muted: #5a5a7a;
+  --muted2: #7a7a9a;
+  --green: #00e676;
+  --yellow: #ffd93d;
+  --orange: #ff9800;
+  --red: #ff3d6b;
+  --r: 4px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  min-height: 100vh;
+}
+
+/* Animated background */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: radial-gradient(ellipse 80% 50% at 20% -10%, rgba(0,245,196,0.06) 0%, transparent 60%),
+              radial-gradient(ellipse 60% 40% at 80% 110%, rgba(108,143,255,0.05) 0%, transparent 60%);
+  pointer-events:none;
+  z-index:0;
+}
+
+.wrap { max-width:1200px; margin:0 auto; padding:32px 20px; position:relative; z-index:1; }
+
+/* ─── HEADER ─── */
+.header { margin-bottom:40px; }
+.version-tag {
+  display:inline-flex; align-items:center; gap:6px;
+  background:rgba(0,245,196,0.08); border:1px solid rgba(0,245,196,0.2);
+  color:var(--accent); font-family:'DM Mono',monospace; font-size:11px;
+  padding:4px 12px; border-radius:20px; margin-bottom:20px; letter-spacing:1px;
+}
+.version-tag::before { content:'●'; font-size:8px; animation:blink 2s infinite; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+h1 {
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(48px,7vw,88px);
+  line-height:0.95;
+  letter-spacing:2px;
+  color:var(--text);
+}
+h1 em { color:var(--accent); font-style:normal; }
+
+.header-sub {
+  margin-top:14px; font-size:14px; color:var(--muted2);
+  font-family:'DM Mono',monospace; line-height:1.6; max-width:600px;
+}
+
+/* ─── CONTROLS ─── */
+.controls {
+  display:flex; align-items:center; gap:16px; margin-bottom:32px; flex-wrap:wrap;
+}
+
+.btn-scan {
+  background:var(--accent); color:#000;
+  border:none; padding:13px 28px;
+  font-family:'DM Sans',sans-serif; font-weight:700; font-size:14px;
+  letter-spacing:0.5px; cursor:pointer; border-radius:var(--r);
+  transition:all 0.2s; display:flex; align-items:center; gap:8px;
+}
+.btn-scan:hover:not(:disabled) { background:#fff; transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,245,196,0.3); }
+.btn-scan:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
+.btn-scan.running { background:var(--s3); color:var(--accent); border:1px solid var(--accent); }
+
+.scan-icon { width:16px; height:16px; position:relative; }
+.scan-icon::before, .scan-icon::after {
+  content:''; position:absolute; border:2px solid currentColor; border-radius:50%;
+}
+.scan-icon::before { inset:0; }
+.scan-icon::after { inset:4px; animation:spin 1s linear infinite; border-top-color:transparent; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+.progress-info { font-family:'DM Mono',monospace; font-size:12px; color:var(--muted2); }
+
+/* ─── PROGRESS BAR ─── */
+.progress-wrap { margin-bottom:28px; display:none; }
+.progress-wrap.show { display:block; }
+.progress-track {
+  height:2px; background:var(--s3); border-radius:2px; overflow:hidden; margin-bottom:8px;
+}
+.progress-fill {
+  height:100%; background:linear-gradient(90deg,var(--accent),var(--accent4));
+  transition:width 0.5s ease; border-radius:2px;
+}
+.progress-label { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+
+/* ─── SECTOR TABS ─── */
+.tabs-wrap { margin-bottom:28px; display:none; }
+.tabs-wrap.show { display:block; }
+.tabs-label { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:2px; margin-bottom:10px; }
+.tabs {
+  display:flex; gap:8px; flex-wrap:wrap;
+}
+.tab {
+  padding:7px 16px; border-radius:20px; border:1px solid var(--border2);
+  font-size:12px; font-weight:500; cursor:pointer; transition:all 0.2s;
+  color:var(--muted2); background:transparent;
+  display:flex; align-items:center; gap:6px;
+}
+.tab:hover { border-color:var(--accent); color:var(--accent); }
+.tab.active { background:var(--accent); color:#000; border-color:var(--accent); font-weight:700; }
+.tab .tab-score {
+  background:rgba(0,0,0,0.3); padding:1px 6px; border-radius:10px; font-size:10px;
+  font-family:'DM Mono',monospace;
+}
+.tab.active .tab-score { background:rgba(0,0,0,0.2); }
+
+/* ─── SECTOR VIEW ─── */
+.sector-view { display:none; }
+.sector-view.show { display:block; animation:fadeUp 0.4s ease; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:none} }
+
+.sector-header {
+  display:flex; align-items:flex-start; justify-content:space-between;
+  margin-bottom:24px; gap:16px; flex-wrap:wrap;
+}
+.sector-title-wrap {}
+.sector-emoji { font-size:32px; margin-bottom:4px; }
+.sector-name {
+  font-family:'Bebas Neue',sans-serif; font-size:36px; letter-spacing:2px; line-height:1;
+}
+.sector-desc { font-size:13px; color:var(--muted2); margin-top:6px; max-width:500px; line-height:1.6; }
+
+.sector-meta {
+  display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start;
+}
+.meta-pill {
+  background:var(--s2); border:1px solid var(--border2);
+  padding:8px 16px; border-radius:var(--r); text-align:center;
+}
+.meta-pill-label { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:1px; }
+.meta-pill-val { font-size:20px; font-weight:700; font-family:'DM Mono',monospace; margin-top:2px; }
+
+/* ─── SUBSECTOR GRID ─── */
+.subsector-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:16px;
+  margin-bottom:32px;
+}
+
+.subsector-card {
+  background:var(--s1); border:1px solid var(--border);
+  border-radius:var(--r); overflow:hidden;
+  transition:border-color 0.2s, transform 0.2s;
+  cursor:pointer;
+}
+.subsector-card:hover { border-color:var(--border2); transform:translateY(-2px); }
+.subsector-card.expanded { border-color:var(--accent); }
+
+.card-top {
+  padding:16px; display:flex; justify-content:space-between; align-items:flex-start;
+}
+.card-name { font-weight:700; font-size:15px; }
+.card-sub { font-size:11px; color:var(--muted); margin-top:2px; font-family:'DM Mono',monospace; }
+
+.verdict-chip {
+  padding:4px 10px; border-radius:20px; font-size:10px; font-weight:700;
+  letter-spacing:1px; white-space:nowrap;
+}
+.vc-strong-buy { background:rgba(0,230,118,0.15); color:var(--green); border:1px solid rgba(0,230,118,0.3); }
+.vc-buy        { background:rgba(0,245,196,0.12); color:var(--accent); border:1px solid rgba(0,245,196,0.25); }
+.vc-neutral    { background:rgba(90,90,122,0.2);  color:var(--muted2); border:1px solid var(--border2); }
+.vc-caution    { background:rgba(255,217,61,0.12); color:var(--yellow); border:1px solid rgba(255,217,61,0.25); }
+.vc-avoid      { background:rgba(255,61,107,0.12); color:var(--red);   border:1px solid rgba(255,61,107,0.25); }
+
+.card-scores { padding:0 16px 12px; }
+.score-row { display:flex; align-items:center; gap:10px; margin-bottom:7px; }
+.score-row-label { font-size:10px; color:var(--muted); width:90px; font-family:'DM Mono',monospace; flex-shrink:0; }
+.score-track { flex:1; height:4px; background:var(--s3); border-radius:2px; overflow:hidden; }
+.score-bar-inner { height:100%; border-radius:2px; transition:width 1.2s cubic-bezier(0.4,0,0.2,1); }
+.score-val { font-size:11px; font-family:'DM Mono',monospace; width:28px; text-align:right; }
+
+.card-signals { padding:0 16px 12px; }
+.signal-item {
+  font-size:11px; color:var(--muted2); padding:3px 0;
+  display:flex; gap:6px; line-height:1.5;
+}
+.signal-item::before { content:'›'; color:var(--accent); flex-shrink:0; }
+
+/* ─── RADAR CHART ─── */
+.card-radar { padding:16px; border-top:1px solid var(--border); display:none; }
+.card-radar.open { display:block; }
+.radar-title { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; letter-spacing:2px; margin-bottom:12px; }
+.radar-wrap { display:flex; justify-content:center; }
+canvas.radar { max-width:220px; }
+
+.card-detail { padding:0 16px 16px; display:none; border-top:1px solid var(--border); }
+.card-detail.open { display:block; }
+.detail-text {
+  font-size:12px; color:var(--muted2); line-height:1.8;
+  padding-top:12px;
+  font-family:'DM Mono',monospace;
+}
+
+/* ─── RANKING STRIP ─── */
+.ranking-section { margin-bottom:32px; }
+.ranking-title {
+  font-family:'Bebas Neue',sans-serif; font-size:22px; letter-spacing:2px;
+  margin-bottom:14px; color:var(--muted2);
+}
+.ranking-list { display:flex; flex-direction:column; gap:6px; }
+.rank-item {
+  display:flex; align-items:center; gap:12px;
+  padding:10px 16px; background:var(--s1); border:1px solid var(--border);
+  border-radius:var(--r); transition:border-color 0.2s;
+}
+.rank-item:hover { border-color:var(--border2); }
+.rank-num {
+  font-family:'Bebas Neue',sans-serif; font-size:22px; color:var(--muted);
+  width:28px; flex-shrink:0;
+}
+.rank-item:nth-child(1) .rank-num { color:var(--accent3); }
+.rank-item:nth-child(2) .rank-num { color:var(--muted2); }
+.rank-item:nth-child(3) .rank-num { color:var(--orange); }
+.rank-info { flex:1; }
+.rank-name { font-weight:600; font-size:13px; }
+.rank-sector { font-size:10px; color:var(--muted); font-family:'DM Mono',monospace; }
+.rank-bar-wrap { width:120px; }
+.rank-bar-track { height:4px; background:var(--s3); border-radius:2px; overflow:hidden; }
+.rank-bar-fill { height:100%; border-radius:2px; background:var(--accent); }
+.rank-score { font-family:'DM Mono',monospace; font-size:13px; font-weight:500; width:36px; text-align:right; }
+
+/* ─── SUMMARY ─── */
+.summary-box {
+  background:var(--s1); border:1px solid var(--border);
+  border-left:3px solid var(--accent); border-radius:var(--r);
+  padding:20px 24px; margin-bottom:32px; display:none;
+}
+.summary-box.show { display:block; }
+.summary-box-title { font-family:'DM Mono',monospace; font-size:10px; color:var(--accent); letter-spacing:2px; margin-bottom:10px; }
+.summary-text { font-size:13px; color:var(--muted2); line-height:1.8; }
+
+/* ─── DISCLAIMER ─── */
+.disclaimer {
+  font-family:'DM Mono',monospace; font-size:10px; color:var(--muted);
+  padding:14px 18px; border:1px solid var(--border); border-radius:var(--r);
+  line-height:1.7; margin-top:8px;
+}
+.disclaimer strong { color:var(--accent2); }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:var(--s1); }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="version-tag">MARKET INTELLIGENCE SCANNER · v2.0</div>
+    <h1>SECTOR<br><em>INTELLIGENCE</em></h1>
+    <p class="header-sub">Analisi AI autonoma per sottosettore · 5 assi · Web search in tempo reale · Orizzonte 6–12 mesi</p>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="btn-scan" id="scanBtn" onclick="startScan()">
+      <span>⬡</span> Avvia Scansione Completa
+    </button>
+    <span class="progress-info" id="progressInfo">8 macro-settori · ~48 sottosettori</span>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="progress-label" id="progressLabel">Inizializzazione...</div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs-wrap" id="tabsWrap">
+    <div class="tabs-label">MACRO SETTORI ANALIZZATI</div>
+    <div class="tabs" id="tabsList"></div>
+  </div>
+
+  <!-- SECTOR VIEW -->
+  <div class="sector-view" id="sectorView">
+    <div class="sector-header">
+      <div class="sector-title-wrap">
+        <div class="sector-emoji" id="svEmoji"></div>
+        <div class="sector-name" id="svName"></div>
+        <div class="sector-desc" id="svDesc"></div>
+      </div>
+      <div class="sector-meta" id="svMeta"></div>
+    </div>
+
+    <div class="ranking-section" id="rankingSection" style="display:none">
+      <div class="ranking-title">TOP RANKING — POTENZIALE 6-12 MESI</div>
+      <div class="ranking-list" id="rankingList"></div>
+    </div>
+
+    <div class="subsector-grid" id="subsectorGrid"></div>
+  </div>
+
+  <!-- GLOBAL SUMMARY -->
+  <div class="summary-box" id="summaryBox">
+    <div class="summary-box-title">⬡ SINTESI STRATEGICA GLOBALE</div>
+    <div class="summary-text" id="summaryText"></div>
+  </div>
+
+  <div class="disclaimer">
+    <strong>⚠ DISCLAIMER:</strong> Questa analisi è generata da AI con ricerca web automatica e ha scopo puramente informativo/educativo. Non costituisce consulenza finanziaria. I punteggi sono stime qualitative basate su dati pubblici. Investi sempre con la dovuta diligenza e consulta un professionista autorizzato.
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ─── DATA STRUCTURE ───
+const SECTORS = [
+  {
+    id:'tech', emoji:'💻', name:'Technology', 
+    desc:'Semiconduttori, AI, Cloud, Cybersecurity, Software Enterprise, Fintech',
+    subsectors:[
+      {id:'ai_infra',    name:'AI Infrastructure',    hint:'GPU, data center, power infra for AI'},
+      {id:'semis',       name:'Semiconduttori',        hint:'chips, EDA, foundries'},
+      {id:'cybersec',    name:'Cybersecurity',         hint:'endpoint, SASE, identity security'},
+      {id:'cloud',       name:'Cloud / SaaS',          hint:'hyperscalers, enterprise SaaS'},
+      {id:'fintech',     name:'Fintech',               hint:'payments, neobanks, crypto infra'},
+      {id:'robotics',    name:'Robotics / Automation', hint:'industrial robots, cobots, software'},
+    ]
+  },
+  {
+    id:'healthcare', emoji:'🏥', name:'Healthcare',
+    desc:'Biotech, Medical Devices, Pharma, Health IT, Genomica',
+    subsectors:[
+      {id:'biotech',     name:'Biotech',               hint:'clinical stage, oncology, rare disease'},
+      {id:'meddevice',   name:'Medical Devices',       hint:'imaging, surgical robotics, implants'},
+      {id:'pharma',      name:'Large Cap Pharma',      hint:'GLP-1, oncology, pipelines'},
+      {id:'healthit',    name:'Health IT / AI',        hint:'EHR, AI diagnostics, telemedicine'},
+      {id:'genomics',    name:'Genomics / Gene Therapy',hint:'CRISPR, cell therapy'},
+      {id:'medtech_emg', name:'MedTech Emerging',      hint:'neurotech, wearables, longevity'},
+    ]
+  },
+  {
+    id:'energy', emoji:'⚡', name:'Energy',
+    desc:'Oil Majors, Rinnovabili, Nuclear, LNG, Oil Services',
+    subsectors:[
+      {id:'oil_majors',  name:'Oil Majors',            hint:'integrated oil companies'},
+      {id:'renewables',  name:'Rinnovabili',           hint:'solar, wind, utility scale'},
+      {id:'nuclear',     name:'Nuclear',               hint:'SMR, uranium, existing fleet'},
+      {id:'lng',         name:'LNG / Natural Gas',     hint:'liquefaction, shipping, exports'},
+      {id:'oilfield_svc',name:'Oil Field Services',   hint:'drilling, completions, equipment'},
+      {id:'energy_stor', name:'Energy Storage',        hint:'batteries, grid storage, VPP'},
+    ]
+  },
+  {
+    id:'financials', emoji:'🏦', name:'Financials',
+    desc:'Banche, Asset Management, Insurance, Private Credit, Exchanges',
+    subsectors:[
+      {id:'banks_us',    name:'Banche USA',            hint:'money center, regional banks'},
+      {id:'asset_mgmt',  name:'Asset Management',      hint:'BlackRock, alternatives, ETF providers'},
+      {id:'insurance',   name:'Insurance',             hint:'P&C, life, reinsurance'},
+      {id:'priv_credit', name:'Private Credit / PE',   hint:'BDC, private equity, credit funds'},
+      {id:'exchanges',   name:'Exchanges & Market Infra',hint:'CME, ICE, Nasdaq, clearing'},
+      {id:'fintech_pay', name:'Digital Payments',      hint:'Visa, Mastercard, PayPal, Stripe-era'},
+    ]
+  },
+  {
+    id:'consumer', emoji:'🛍️', name:'Consumer / Retail',
+    desc:'E-commerce, Luxury, QSR, Travel, Consumer Staples, Streaming',
+    subsectors:[
+      {id:'ecommerce',   name:'E-commerce',            hint:'platforms, logistics, cross-border'},
+      {id:'luxury',      name:'Luxury & Premium',      hint:'LVMH, Hermes, aspirational brands'},
+      {id:'qsr',         name:'QSR / Food & Bev',      hint:'fast food, casual dining, delivery'},
+      {id:'travel',      name:'Travel & Leisure',      hint:'airlines, hotels, cruise, OTA'},
+      {id:'streaming',   name:'Streaming & Media',     hint:'Netflix, Disney+, live sports rights'},
+      {id:'staples',     name:'Consumer Staples',      hint:'food, household, defensive names'},
+    ]
+  },
+  {
+    id:'industrials', emoji:'🏭', name:'Industrials / Defence',
+    desc:'Aerospace, Defence, Infrastructure, Logistics, Clean Manufacturing',
+    subsectors:[
+      {id:'defence',     name:'Defence & Aerospace',   hint:'primes, missiles, space'},
+      {id:'infra',       name:'Infrastructure',        hint:'construction, utilities, engineering'},
+      {id:'logistics',   name:'Logistics & Supply Chain',hint:'3PL, freight, last-mile'},
+      {id:'cleanmfg',    name:'Clean Manufacturing',   hint:'EV supply chain, heat pumps, HVAC'},
+      {id:'space',       name:'Space Economy',         hint:'launch, satellites, earth observation'},
+      {id:'industrialai',name:'Industrial AI / IoT',   hint:'predictive maintenance, digital twins'},
+    ]
+  },
+  {
+    id:'crypto', emoji:'₿', name:'Crypto',
+    desc:'Bitcoin, Ethereum, DeFi, Layer2, RWA, AI x Crypto',
+    subsectors:[
+      {id:'btc_eco',     name:'Bitcoin Ecosystem',     hint:'BTC, ETFs, miners, ordinals'},
+      {id:'eth_l2',      name:'Ethereum & Layer 2',    hint:'ETH, Arbitrum, Optimism, Base'},
+      {id:'defi',        name:'DeFi',                  hint:'DEX, lending, yield'},
+      {id:'rwa',         name:'Real World Assets',     hint:'tokenized bonds, real estate, funds'},
+      {id:'ai_crypto',   name:'AI x Crypto',           hint:'decentralized AI, agent tokens'},
+      {id:'infra_crypto',name:'Infra / Stablecoins',  hint:'stablecoins, bridges, oracles'},
+    ]
+  },
+  {
+    id:'commodities', emoji:'🌍', name:'Commodities',
+    desc:'Metalli Preziosi, Rame, Petrolio, Gas, Agricoltura, Uranio',
+    subsectors:[
+      {id:'gold',        name:'Gold & Silver',         hint:'spot, miners, royalties'},
+      {id:'copper',      name:'Rame',                  hint:'electrification, EV demand'},
+      {id:'crude_oil',   name:'Crude Oil',             hint:'WTI, Brent, OPEC dynamics'},
+      {id:'nat_gas',     name:'Natural Gas',           hint:'Henry Hub, European TTF'},
+      {id:'uranium',     name:'Uranio',                hint:'nuclear renaissance, Sprott'},
+      {id:'agri',        name:'Agricoltura',           hint:'wheat, corn, soybeans, soft commodities'},
+    ]
+  },
+];
+
+const SCORE_AXES = ['Fondamentali','Cap.Istituz.','Tecnico','Macro','Valutazione'];
+const AXIS_KEYS  = ['fundamentals','institutional','technical','macro','valuation'];
+
+let allResults = {}; // sectorId -> [{subsector, scores, verdict, signals, detail}]
+let currentSector = null;
+let totalSubsectors = 0;
+let doneSubsectors = 0;
+let radarCharts = {};
+
+// ─── CLAUDE API ───
+async function callClaude(system, user) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      model:"claude-sonnet-4-20250514",
+      max_tokens:1000,
+      system,
+      tools:[{type:"web_search_20250305",name:"web_search"}],
+      messages:[{role:"user",content:user}]
+    })
+  });
+  const data = await res.json();
+  return data.content.filter(b=>b.type==="text").map(b=>b.text).join("\n");
+}
+
+// ─── ANALYZE ONE SUBSECTOR ───
+async function analyzeSubsector(sector, sub) {
+  const system = `Sei un analista finanziario quantitativo specializzato in analisi settoriale.
+Usa web search per trovare dati recenti (2025) sul sottosettore richiesto.
+Rispondi SOLO con JSON valido. Nessun testo, nessun markdown, nessun backtick.
+Schema esatto:
+{
+  "scores": {
+    "fundamentals": <0-100>,
+    "institutional": <0-100>,
+    "technical": <0-100>,
+    "macro": <0-100>,
+    "valuation": <0-100>
+  },
+  "composite": <media pesata 0-100, dove 100=massima opportunità>,
+  "verdict": <"STRONG_BUY"|"BUY"|"NEUTRAL"|"CAUTION"|"AVOID">,
+  "signals": [<segnale chiave 1>, <segnale chiave 2>, <segnale chiave 3>],
+  "catalyst": <stringa: principale catalizzatore atteso prossimi 6-12 mesi>,
+  "risk": <stringa: principale rischio>,
+  "detail": <80-100 parole analisi approfondita in italiano>
+}
+Definizione punteggi (tutti 0-100, dove 100=migliore opportunità):
+- fundamentals: crescita utili, revenue, margini, revisioni stime
+- institutional: flussi capital istituzionale, 13F changes, ETF flows, short interest
+- technical: momentum, relative strength vs benchmark, pattern tecnico
+- macro: tailwind/headwind macro, politiche, ciclo tassi, geopolitica
+- valuation: P/E forward vs storico, upside vs fair value (alto=sottovalutato/opportunità)`;
+
+  const user = `Analizza sottosettore: "${sub.name}" nel macro-settore "${sector.name}".
+Contesto: ${sub.hint}
+Orizzonte: 6-12 mesi. Focus: identificare se è opportunità di acquisto o da evitare.
+Cerca dati recenti: valutazioni, flussi, sentiment istituzionale, catalizzatori.
+Rispondi SOLO JSON.`;
+
+  const raw = await callClaude(system, user);
+  try {
+    const clean = raw.replace(/```json|```/g,'').trim();
+    const idx = clean.indexOf('{');
+    const end = clean.lastIndexOf('}');
+    return JSON.parse(clean.slice(idx, end+1));
+  } catch(e) {
+    return {
+      scores:{fundamentals:50,institutional:50,technical:50,macro:50,valuation:50},
+      composite:50, verdict:"NEUTRAL",
+      signals:["Dati non disponibili","—","—"],
+      catalyst:"N/A", risk:"N/A",
+      detail:"Analisi non disponibile per questo sottosettore."
+    };
+  }
+}
+
+// ─── SCAN ───
+async function startScan() {
+  const btn = document.getElementById('scanBtn');
+  btn.disabled = true;
+  btn.classList.add('running');
+  btn.innerHTML = '<span class="scan-icon"></span> Scansione in corso...';
+
+  allResults = {};
+  totalSubsectors = SECTORS.reduce((a,s)=>a+s.subsectors.length,0);
+  doneSubsectors = 0;
+
+  document.getElementById('progressWrap').classList.add('show');
+  document.getElementById('tabsWrap').classList.add('show');
+  document.getElementById('tabsList').innerHTML = '';
+  document.getElementById('sectorView').classList.remove('show');
+  document.getElementById('summaryBox').classList.remove('show');
+
+  for (const sector of SECTORS) {
+    updateProgress(`Analisi: ${sector.emoji} ${sector.name}...`);
+    allResults[sector.id] = [];
+
+    for (const sub of sector.subsectors) {
+      updateProgress(`  → ${sub.name}`);
+      const result = await analyzeSubsector(sector, sub);
+      allResults[sector.id].push({ sub, result });
+      doneSubsectors++;
+      setProgress(doneSubsectors / totalSubsectors * 100);
+    }
+
+    // Add tab
+    addTab(sector);
+  }
+
+  updateProgress('✓ Scansione completata. Generazione sintesi...');
+
+  // Global summary
+  await generateGlobalSummary();
+
+  setProgress(100);
+  updateProgress('✓ Analisi completa.');
+
+  btn.disabled = false;
+  btn.classList.remove('running');
+  btn.innerHTML = '<span>⬡</span> Nuova Scansione';
+
+  // Auto-show first sector
+  showSector(SECTORS[0].id);
+}
+
+function setProgress(pct) {
+  document.getElementById('progressFill').style.width = pct + '%';
+}
+function updateProgress(msg) {
+  document.getElementById('progressLabel').textContent = msg;
+  document.getElementById('progressInfo').textContent = `${doneSubsectors}/${totalSubsectors} sottosettori analizzati`;
+}
+
+// ─── TABS ───
+function addTab(sector) {
+  const results = allResults[sector.id];
+  const avg = Math.round(results.reduce((a,r)=>a+r.result.composite,0)/results.length);
+  const tab = document.createElement('div');
+  tab.className = 'tab';
+  tab.id = `tab-${sector.id}`;
+  tab.onclick = () => showSector(sector.id);
+  tab.innerHTML = `${sector.emoji} ${sector.name} <span class="tab-score">${avg}</span>`;
+  document.getElementById('tabsList').appendChild(tab);
+}
+
+// ─── SHOW SECTOR ───
+function showSector(sectorId) {
+  currentSector = sectorId;
+  const sector = SECTORS.find(s=>s.id===sectorId);
+  const results = allResults[sectorId];
+  if (!results) return;
+
+  // Tabs
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(`tab-${sectorId}`)?.classList.add('active');
+
+  // Header
+  document.getElementById('svEmoji').textContent = sector.emoji;
+  document.getElementById('svName').textContent = sector.name;
+  document.getElementById('svDesc').textContent = sector.desc;
+
+  // Meta
+  const avg = Math.round(results.reduce((a,r)=>a+r.result.composite,0)/results.length);
+  const best = results.reduce((a,b)=>b.result.composite>a.result.composite?b:a);
+  const worst = results.reduce((a,b)=>b.result.composite<a.result.composite?b:a);
+  document.getElementById('svMeta').innerHTML = `
+    <div class="meta-pill">
+      <div class="meta-pill-label">SCORE MEDIO</div>
+      <div class="meta-pill-val" style="color:${scoreColor(avg)}">${avg}</div>
+    </div>
+    <div class="meta-pill">
+      <div class="meta-pill-label">MIGLIOR SUB</div>
+      <div class="meta-pill-val" style="color:var(--accent);font-size:13px">${best.sub.name}</div>
+    </div>
+    <div class="meta-pill">
+      <div class="meta-pill-label">DA EVITARE</div>
+      <div class="meta-pill-val" style="color:var(--red);font-size:13px">${worst.sub.name}</div>
+    </div>`;
+
+  // Ranking
+  const sorted = [...results].sort((a,b)=>b.result.composite-a.result.composite);
+  document.getElementById('rankingSection').style.display = 'block';
+  document.getElementById('rankingList').innerHTML = sorted.slice(0,6).map((r,i)=>`
+    <div class="rank-item">
+      <div class="rank-num">${i+1}</div>
+      <div class="rank-info">
+        <div class="rank-name">${r.sub.name}</div>
+        <div class="rank-sector">${r.result.catalyst || r.result.signals[0] || ''}</div>
+      </div>
+      <div class="rank-bar-wrap">
+        <div class="rank-bar-track">
+          <div class="rank-bar-fill" style="width:${r.result.composite}%;background:${scoreColor(r.result.composite)}"></div>
+        </div>
+      </div>
+      <div class="rank-score" style="color:${scoreColor(r.result.composite)}">${r.result.composite}</div>
+    </div>`).join('');
+
+  // Cards
+  // Destroy old charts
+  Object.values(radarCharts).forEach(c=>c.destroy());
+  radarCharts = {};
+
+  document.getElementById('subsectorGrid').innerHTML = results.map((r,i)=>renderCard(r,i,sectorId)).join('');
+
+  // Animate score bars
+  results.forEach((r,i) => {
+    AXIS_KEYS.forEach(k => {
+      setTimeout(()=>{
+        const el = document.getElementById(`bar-${sectorId}-${i}-${k}`);
+        if(el) el.style.width = r.result.scores[k]+'%';
+      }, i*80);
+    });
+    // Draw radar
+    setTimeout(()=>drawRadar(r, sectorId, i), i*80+200);
+  });
+
+  const view = document.getElementById('sectorView');
+  view.classList.add('show');
+  view.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function renderCard(r, i, sid) {
+  const {sub, result} = r;
+  const vc = verdictClass(result.verdict);
+  const vl = verdictLabel(result.verdict);
+  return `
+  <div class="subsector-card" id="card-${sid}-${i}" onclick="toggleCard('${sid}',${i})">
+    <div class="card-top">
+      <div>
+        <div class="card-name">${sub.name}</div>
+        <div class="card-sub">${sub.hint}</div>
+      </div>
+      <div class="verdict-chip ${vc}">${vl}</div>
+    </div>
+    <div class="card-scores">
+      ${AXIS_KEYS.map((k,ai)=>`
+        <div class="score-row">
+          <div class="score-row-label">${SCORE_AXES[ai]}</div>
+          <div class="score-track"><div class="score-bar-inner" id="bar-${sid}-${i}-${k}" style="width:0%;background:${scoreColor(result.scores[k])}"></div></div>
+          <div class="score-val" style="color:${scoreColor(result.scores[k])}">${result.scores[k]}</div>
+        </div>`).join('')}
+    </div>
+    <div class="card-signals">
+      ${result.signals.filter(Boolean).map(s=>`<div class="signal-item">${s}</div>`).join('')}
+    </div>
+    <div class="card-radar" id="radar-${sid}-${i}">
+      <div class="radar-title">PROFILO 5 ASSI</div>
+      <div class="radar-wrap"><canvas class="radar" id="canvas-${sid}-${i}" width="220" height="220"></canvas></div>
+    </div>
+    <div class="card-detail" id="detail-${sid}-${i}">
+      <div class="detail-text">
+        <strong style="color:var(--accent)">Catalizzatore:</strong> ${result.catalyst || '—'}
+        <br><strong style="color:var(--accent2)">Rischio:</strong> ${result.risk || '—'}
+        <br><br>${result.detail || ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function toggleCard(sid, i) {
+  const radarEl = document.getElementById(`radar-${sid}-${i}`);
+  const detailEl = document.getElementById(`detail-${sid}-${i}`);
+  const card = document.getElementById(`card-${sid}-${i}`);
+  const opening = !radarEl.classList.contains('open');
+  radarEl.classList.toggle('open');
+  detailEl.classList.toggle('open');
+  card.classList.toggle('expanded');
+  if (opening) {
+    setTimeout(()=>drawRadar(allResults[sid][i], sid, i), 50);
+  }
+}
+
+function drawRadar(r, sid, i) {
+  const canvasId = `canvas-${sid}-${i}`;
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  if (radarCharts[canvasId]) { radarCharts[canvasId].destroy(); }
+
+  const ctx = canvas.getContext('2d');
+  radarCharts[canvasId] = new Chart(ctx, {
+    type:'radar',
+    data:{
+      labels: SCORE_AXES,
+      datasets:[{
+        data: AXIS_KEYS.map(k=>r.result.scores[k]),
+        backgroundColor:'rgba(0,245,196,0.12)',
+        borderColor:'rgba(0,245,196,0.7)',
+        borderWidth:2,
+        pointBackgroundColor:'rgba(0,245,196,0.9)',
+        pointRadius:3,
+      }]
+    },
+    options:{
+      responsive:false,
+      animation:{duration:600},
+      scales:{
+        r:{
+          min:0, max:100,
+          ticks:{display:false, stepSize:25},
+          grid:{color:'rgba(255,255,255,0.06)'},
+          angleLines:{color:'rgba(255,255,255,0.06)'},
+          pointLabels:{
+            color:'#5a5a7a', font:{size:10, family:"'DM Mono', monospace"}
+          }
+        }
+      },
+      plugins:{legend:{display:false}},
+    }
+  });
+}
+
+// ─── GLOBAL SUMMARY ───
+async function generateGlobalSummary() {
+  const top = [];
+  SECTORS.forEach(s => {
+    const res = allResults[s.id];
+    if (!res) return;
+    res.forEach(r => {
+      top.push({ name:`${s.name} › ${r.sub.name}`, score:r.result.composite, verdict:r.result.verdict });
+    });
+  });
+  top.sort((a,b)=>b.score-a.score);
+
+  const system = `Sei un analista finanziario senior. Scrivi in italiano. Massimo 120 parole. Tono diretto e professionale.`;
+  const user = `Basandoti su questa classifica di sottosettori per opportunità 6-12 mesi:
+TOP 5: ${top.slice(0,5).map(t=>`${t.name} (${t.score}/100)`).join(', ')}
+BOTTOM 3: ${top.slice(-3).map(t=>`${t.name} (${t.score}/100)`).join(', ')}
+
+Scrivi una sintesi strategica di 3 punti:
+1) Dove concentrare il capitale
+2) Cosa evitare
+3) Tema macro dominante che spiega questi movimenti
+Sii specifico, non generico.`;
+
+  try {
+    const text = await callClaude(system, user);
+    document.getElementById('summaryText').textContent = text;
+    document.getElementById('summaryBox').classList.add('show');
+  } catch(e) {}
+}
+
+// ─── HELPERS ───
+function scoreColor(s) {
+  if (s >= 72) return 'var(--green)';
+  if (s >= 55) return 'var(--accent)';
+  if (s >= 40) return 'var(--yellow)';
+  if (s >= 25) return 'var(--orange)';
+  return 'var(--red)';
+}
+
+function verdictClass(v) {
+  return {
+    STRONG_BUY:'vc-strong-buy', BUY:'vc-buy', NEUTRAL:'vc-neutral',
+    CAUTION:'vc-caution', AVOID:'vc-avoid'
+  }[v] || 'vc-neutral';
+}
+
+function verdictLabel(v) {
+  return {
+    STRONG_BUY:'🟢 FORTE ACQUISTO', BUY:'🟩 ACQUISTO',
+    NEUTRAL:'⚪ NEUTRO', CAUTION:'🟡 CAUTELA', AVOID:'🔴 EVITA'
+  }[v] || v;
+}
+</script>
+</body>
+</html>
